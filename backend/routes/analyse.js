@@ -40,7 +40,7 @@ router.post("/analyse", upload.single("resume"), async (req, res) => {
 
     // ── Call 1: Existing Resume vs JD Match Analysis (unchanged) ──
     const matchCompletion = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+     model: "openai/gpt-oss-120b",
       messages: [
         {
           role: "system",
@@ -77,7 +77,7 @@ Respond ONLY with this exact JSON format:
 
     // ── Call 2: New Independent ATS Resume Quality Score ──
     const atsCompletion = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+    model: "openai/gpt-oss-120b",
       messages: [
         {
           role: "system",
