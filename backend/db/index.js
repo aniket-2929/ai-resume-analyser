@@ -1,9 +1,11 @@
 const { Pool } = require("pg");
 require("dotenv").config();
 
+const databaseUrl = process.env.DATABASE_URL;
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-ssl: { rejectUnauthorized: false }
+  connectionString: databaseUrl ? databaseUrl.split("?")[0] : databaseUrl,
+  ssl: { rejectUnauthorized: false }
 });
 
 pool.connect()
