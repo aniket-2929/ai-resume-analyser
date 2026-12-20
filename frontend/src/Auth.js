@@ -2,7 +2,10 @@
 import { useState } from "react";
 import axios from "axios";
 
-const BACKEND_URL = "http://localhost:5000";
+const BACKEND_URL =
+  window.location.hostname === "localhost"
+    ? "http://localhost:5000"
+    : "https://ai-resume-analyser-tg33.onrender.com";
 
 export default function Auth({
   onAuth,
@@ -33,20 +36,55 @@ export default function Auth({
 
       const payload =
         mode === "login"
-          ? { email, password }
-          : { name, email, password };
+          ? {
+              email: email.trim().toLowerCase(),
+              password
+            }
+          : {
+              name: name.trim(),
+              email: email.trim().toLowerCase(),
+              password
+            };
 
-      const { data } = await axios.post(
+      const response = await axios.post(
         `${BACKEND_URL}/api/auth/${endpoint}`,
-        payload
+        payload,
+        {
+          headers: {
+            "Content-Type": "application/json"
+          },
+          timeout: 30000
+        }
       );
+
+      const data = response.data?.data || response.data;
+
+      if (!data?.token || !data?.user) {
+        console.error("Invalid authentication response:", response.data);
+        setError(
+          "Authentication response is incomplete. Please try again."
+        );
+        return;
+      }
 
       onAuth(data);
+
     } catch (err) {
-      setError(
-        err.response?.data?.error ||
-        "Something went wrong. Please try again."
-      );
+      console.error("Authentication error:", err);
+
+      if (err.response) {
+        setError(
+          err.response.data?.error ||
+          err.response.data?.message ||
+          "Login failed. Please check your details."
+        );
+      } else if (err.code === "ECONNABORTED") {
+        setError("Request timed out. Please try again.");
+      } else {
+        setError(
+          "Unable to connect to the server. Please check your connection and try again."
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -180,7 +218,13 @@ export default function Auth({
             </div>
 
             {mode === "signup" && (
-              <p style={{ color: "#9992aa", fontSize: "12px", marginTop: "7px" }}>
+              <p
+                style={{
+                  color: "#9992aa",
+                  fontSize: "12px",
+                  marginTop: "7px"
+                }}
+              >
                 Password must contain at least 8 characters.
               </p>
             )}

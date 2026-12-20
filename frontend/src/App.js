@@ -1,4 +1,3 @@
-
 import "./Dashboard.css";
 import "./Dashboard.overview.css";
 import { useState, useRef, useEffect } from "react";
@@ -8,28 +7,21 @@ import LandingPage from "./LandingPage";
 import "./App.css";
 import "./LandingPage.css";
 
-const BACKEND_URL = "http://localhost:5000";
+const BACKEND_URL =
+  window.location.hostname === "localhost"
+    ? "http://localhost:5000"
+    : "https://ai-resume-analyser-tg33.onrender.com";
 
-// ATS Score Ring
 function AtsRing({ score = 0 }) {
-  const color =
-    score >= 75 ? "#22c55e" : score >= 50 ? "#f59e0b" : "#ef4444";
+  const color = score >= 75 ? "#22c55e" : score >= 50 ? "#f59e0b" : "#ef4444";
   const r = 40;
   const circ = 2 * Math.PI * r;
 
   return (
     <svg width="100" height="100" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r={r} fill="none" stroke="#eeeaf5" strokeWidth="8" />
       <circle
-        cx="50"
-        cy="50"
-        r={r}
-        fill="none"
-        stroke="#eeeaf5"
-        strokeWidth="8"
-      />
-      <circle
-        cx="50"
-        cy="50"
+        cx="50" cy="50"
         r={r}
         fill="none"
         stroke={color}
@@ -60,10 +52,8 @@ function AtsRing({ score = 0 }) {
   );
 }
 
-// ATS Breakdown Bar
 function AtsBar({ label, score }) {
-  const color =
-    score >= 75 ? "#22c55e" : score >= 50 ? "#f59e0b" : "#ef4444";
+  const color = score >= 75 ? "#22c55e" : score >= 50 ? "#f59e0b" : "#ef4444";
 
   return (
     <div className="ats-bar-row">
@@ -83,23 +73,14 @@ function AtsBar({ label, score }) {
   );
 }
 
-// Match Score Ring
 function ScoreRing({ score = 0 }) {
-  const color =
-    score >= 75 ? "#22c55e" : score >= 50 ? "#f59e0b" : "#ef4444";
+  const color = score >= 75 ? "#22c55e" : score >= 50 ? "#f59e0b" : "#ef4444";
   const r = 52;
   const circ = 2 * Math.PI * r;
 
   return (
     <svg width="130" height="130" viewBox="0 0 130 130">
-      <circle
-        cx="65"
-        cy="65"
-        r={r}
-        fill="none"
-        stroke="#eeeaf5"
-        strokeWidth="10"
-      />
+      <circle cx="65" cy="65" r={r} fill="none" stroke="#eeeaf5" strokeWidth="10" />
       <circle
         cx="65"
         cy="65"
@@ -133,20 +114,14 @@ function ScoreRing({ score = 0 }) {
   );
 }
 
-// Skill Pill
 function Pill({ text, type }) {
   return (
-    <span
-      className={`pill ${
-        type === "matched" ? "pill-matched" : "pill-missing"
-      }`}
-    >
+    <span className={`pill ${type === "matched" ? "pill-matched" : "pill-missing"}`}>
       {type === "matched" ? "✓" : "✗"} {text}
     </span>
   );
 }
 
-// Step Indicator
 function Steps({ current }) {
   const steps = ["Upload Resume", "Job Description", "AI Analysis"];
 
@@ -158,9 +133,7 @@ function Steps({ current }) {
         return (
           <div key={i} style={{ display: "flex", alignItems: "center" }}>
             <div className={`step ${state}`} role="listitem">
-              <div className="step-num">
-                {i < current ? "✓" : i + 1}
-              </div>
+              <div className="step-num">{i < current ? "✓" : i + 1}</div>
               <span>{label}</span>
             </div>
             {i < steps.length - 1 && <div className="step-line" />}
@@ -171,7 +144,6 @@ function Steps({ current }) {
   );
 }
 
-// Stat Card
 function StatCard({ value, title, description, icon }) {
   return (
     <div className="overview-stat-card">
@@ -184,11 +156,8 @@ function StatCard({ value, title, description, icon }) {
   );
 }
 
-// Main App
 export default function App() {
-  const [token, setToken] = useState(
-    localStorage.getItem("token") || ""
-  );
+  const [token, setToken] = useState(localStorage.getItem("token") || "");
 
   const [user, setUser] = useState(() => {
     try {
@@ -218,17 +187,40 @@ export default function App() {
 
   const fileInputRef = useRef(null);
 
-  // Authentication
-  const handleAuth = (data) => {
-    const authenticatedUser = data.user;
+  // Handle successful login or signup
+  const handleAuth = (response) => {
+    const data = response?.data || response;
 
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(authenticatedUser));
+    const authToken = data?.token || data?.data?.token;
+    const authenticatedUser = data?.user || data?.data?.user;
 
-    setToken(data.token);
+    if (
+      !authToken ||
+      !authenticatedUser ||
+      typeof authenticatedUser !== "object"
+    ) {
+      console.error("Invalid authentication response:", response);
+      setError("Login/signup response was incomplete. Please try again.");
+      return;
+    }
+
+    try {
+      localStorage.setItem("token", authToken);
+      localStorage.setItem("user", JSON.stringify(authenticatedUser));
+    } catch (storageError) {
+      console.error("Could not save login session:", storageError);
+      setError("Could not save your login session. Please check browser storage.");
+      return;
+    }
+
+    setToken(authToken);
     setUser(authenticatedUser);
-    setAuthMode("dashboard");
+    setResult(null);
+    setHistory([]);
+    setHistoryView(false);
     setActiveSection("overview");
+    setAuthMode("dashboard");
+    setError("");
   };
 
   // Logged-in user's name and avatar initial
@@ -256,24 +248,23 @@ export default function App() {
     setHistoryView(false);
     setActiveSection("overview");
     setAuthMode("landing");
-  };
-
-  const authHeaders = {
-    Authorization: `Bearer ${token}`,
+    setError("");
+    setHistoryError("");
   };
 
   // Fetch logged-in user's analysis history
   const fetchHistory = async () => {
+    if (!token) return;
+
     setHistoryLoading(true);
     setHistoryError("");
 
     try {
-      const { data } = await axios.get(
-        `${BACKEND_URL}/api/history`,
-        {
-          headers: authHeaders,
-        }
-      );
+      const { data } = await axios.get(`${BACKEND_URL}/api/history`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       setHistory(Array.isArray(data) ? data : []);
     } catch (e) {
@@ -283,10 +274,7 @@ export default function App() {
           "Could not load history."
       );
 
-      if (
-        e.response?.status === 401 ||
-        e.response?.status === 403
-      ) {
+      if (e.response?.status === 401 || e.response?.status === 403) {
         handleLogout();
       }
     } finally {
@@ -298,6 +286,7 @@ export default function App() {
     if (token) {
       fetchHistory();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   // Open a previously saved report
@@ -317,7 +306,7 @@ export default function App() {
     }
   };
 
-  // Handle PDF upload
+  // Handle PDF selection
   const handleFileChange = (file) => {
     if (file && file.type === "application/pdf") {
       setResumeFile(file);
@@ -328,40 +317,33 @@ export default function App() {
     }
   };
 
-  // Drag and drop
+  // Handle drag events
   const handleDrag = (e) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (
-      e.type === "dragenter" ||
-      e.type === "dragover"
-    ) {
+    if (e.type === "dragenter" || e.type === "dragover") {
       setDragActive(true);
     } else if (e.type === "dragleave") {
       setDragActive(false);
     }
   };
 
+  // Handle dropped PDF
   const handleDrop = (e) => {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
 
-    if (
-      e.dataTransfer.files &&
-      e.dataTransfer.files[0]
-    ) {
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       handleFileChange(e.dataTransfer.files[0]);
     }
   };
 
-  // Analyse Resume
+  // Analyse resume
   const handleAnalyse = async () => {
     if (!resumeText && !resumeFile) {
-      return setError(
-        "Upload a PDF resume or paste resume text."
-      );
+      return setError("Upload a PDF resume or paste resume text.");
     }
 
     if (!jobDesc.trim()) {
@@ -385,14 +367,15 @@ export default function App() {
         `${BACKEND_URL}/api/analyse`,
         formData,
         {
-          headers: authHeaders,
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
         }
       );
 
       setResult(data);
       setHistoryView(false);
       setActiveSection("analysis");
-
       await fetchHistory();
     } catch (e) {
       setError(
@@ -400,10 +383,7 @@ export default function App() {
           (e.response?.data?.error || e.message)
       );
 
-      if (
-        e.response?.status === 401 ||
-        e.response?.status === 403
-      ) {
+      if (e.response?.status === 401 || e.response?.status === 403) {
         handleLogout();
       }
     } finally {
@@ -411,7 +391,7 @@ export default function App() {
     }
   };
 
-  // Download complete analysis report
+  // Download analysis report
   const downloadReport = () => {
     if (!result) return;
 
@@ -420,7 +400,7 @@ export default function App() {
 
     const reportText = `AI RESUME ANALYSIS REPORT
 
-Match Score: ${result.matchScore}%
+Match Score: ${result.matchScore}
 Hiring Chance: ${result.hiringChance}
 
 Summary:
@@ -444,9 +424,7 @@ ATS Score: ${ats.atsScore || "N/A"}%
 Verdict: ${ats.atsVerdict || "N/A"}
 
 Breakdown:
-${Object.entries(breakdown)
-  .map(([k, v]) => `  ${k}: ${v}%`)
-  .join("\n")}
+${Object.entries(breakdown).map(([k, v]) => `  ${k}: ${v}%`).join("\n")}
 
 ATS Strengths:
 ${(ats.atsStrengths || []).map((s) => "• " + s).join("\n")}
@@ -461,10 +439,7 @@ ATS Suggestions:
 ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
 `;
 
-    const blob = new Blob([reportText], {
-      type: "text/plain",
-    });
-
+    const blob = new Blob([reportText], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
 
@@ -556,7 +531,7 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
           ? "Analysis History"
           : "New Analysis";
 
-  // Landing and authentication
+  // Landing page and authentication
   if (!token || !user) {
     if (authMode === "landing") {
       return (
@@ -575,17 +550,9 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
       />
     );
   }
-
-  // Dashboard
-  return (
-    <div
-      className={`dashboard-app app ${
-        darkMode ? "dashboard-dark" : ""
-      }`}
-    >
+    return (
+    <div className={`dashboard-app app ${darkMode ? "dashboard-dark" : ""}`}>
       <aside className="dashboard-sidebar">
-
-        {/* Sidebar Branding */}
         <div className="sidebar-brand">
           <div className="sidebar-brand-text">
             <h2>ResumeAI</h2>
@@ -596,11 +563,7 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
         <div className="sidebar-label">WORKSPACE</div>
 
         <button
-          className={`sidebar-link ${
-            activeSection === "overview" && !result
-              ? "active"
-              : ""
-          }`}
+          className={`sidebar-link ${activeSection === "overview" && !result ? "active" : ""}`}
           onClick={handleOverview}
         >
           <span>▦</span>
@@ -608,11 +571,7 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
         </button>
 
         <button
-          className={`sidebar-link ${
-            activeSection === "analysis" && !result
-              ? "active"
-              : ""
-          }`}
+          className={`sidebar-link ${activeSection === "analysis" && !result ? "active" : ""}`}
           onClick={handleNewAnalysis}
         >
           <span>✧</span>
@@ -620,11 +579,7 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
         </button>
 
         <button
-          className={`sidebar-link ${
-            activeSection === "history" || historyView
-              ? "active"
-              : ""
-          }`}
+          className={`sidebar-link ${activeSection === "history" || historyView ? "active" : ""}`}
           onClick={handleHistory}
         >
           <span>◷</span>
@@ -632,197 +587,137 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
         </button>
 
         <div className="sidebar-bottom">
-
           <div className="sidebar-user">
-            <div className="user-avatar">
-              {userInitial}
-            </div>
-
+            <div className="user-avatar">{userInitial}</div>
             <div className="sidebar-user-info">
               <strong>{userName || "User"}</strong>
               <span>Personal Account</span>
             </div>
           </div>
 
-          <button
-            className="sidebar-link"
-            onClick={() => setDarkMode(!darkMode)}
-          >
-            <span>{darkMode ? "☀" : "☾"}</span>
-            {darkMode ? "Light Mode" : "Dark Mode"}
-          </button>
-
-          <button
-            className="sidebar-link logout-link"
-            onClick={handleLogout}
-          >
+          <button className="sidebar-link logout-link" onClick={handleLogout}>
             <span>↪</span>
             Logout
           </button>
         </div>
       </aside>
 
-      <div className="dashboard-main">
-
-        {/* Topbar */}
+      <main className="dashboard-main">
         <header className="dashboard-topbar">
-          <div>
-            <span className="topbar-breadcrumb">
-              Workspace /
-            </span>
-            <strong>{pageTitle}</strong>
+          <div className="topbar-left">
+            <div className="breadcrumb">
+              <span>Workspace</span>
+              <span className="breadcrumb-separator">/</span>
+              <strong>{pageTitle}</strong>
+            </div>
           </div>
 
           <div className="topbar-right">
-            <span className="topbar-status">
-              <span className="status-dot" />
-              AI Analyzer
-            </span>
+            <button
+              className="theme-toggle"
+              onClick={() => setDarkMode((prev) => !prev)}
+              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {darkMode ? "☀" : "☾"}
+            </button>
 
-            <div className="topbar-avatar">
-              {userInitial}
-            </div>
+            <div className="topbar-user-avatar">{userInitial}</div>
           </div>
         </header>
 
-        <main className="container">
+        <div className="dashboard-content">
+          {error && (
+            <div className="error-banner">
+              <span>{error}</span>
+              <button onClick={() => setError("")}>×</button>
+            </div>
+          )}
 
-          {/* Overview Page */}
-          {activeSection === "overview" &&
-          !result &&
-          !historyView ? (
-            <section className="overview-page fade-in">
-
-              <div className="overview-welcome">
+          {activeSection === "overview" && !result && !historyView ? (
+            <section className="fade-in">
+              <div className="page-heading">
                 <div>
-                  <div className="overview-eyebrow">
-                    YOUR WORKSPACE
-                  </div>
-
-                  <h1>
-                    Welcome back, {userName || "there"}!
-                  </h1>
-
-                  <p>
-                    Here is a quick overview of your resume
-                    analysis activity.
-                  </p>
+                  <h1>Welcome back, {userName || "User"}!</h1>
+                  <p>Here's an overview of your resume analysis activity.</p>
                 </div>
 
-                <button
-                  className="btn-primary overview-cta"
-                  onClick={handleNewAnalysis}
-                >
-                  + Start New Analysis
+                <button className="btn-primary" onClick={handleNewAnalysis}>
+                  + New Analysis
                 </button>
               </div>
 
-              {/* Two overview cards */}
-              <div className="overview-stats">
-
+              <div className="overview-stats-grid">
                 <StatCard
                   title="Total Analyses"
                   value={history.length}
-                  description="Total number of completed resume analyses saved in your account."
-                  icon="▦"
+                  description="Total completed resume analyses saved in your account."
+                  icon="▤"
                 />
 
                 <StatCard
                   title="Latest Match Score"
                   value={
-                    history.length > 0
+                    latestMatchScore !== null
                       ? `${latestMatchScore}%`
                       : "—"
                   }
-                  description="How closely your latest resume matches its selected job description."
-                  icon="◷"
+                  description="How closely your latest resume matches the selected job description."
+                  icon="◎"
                 />
-
               </div>
 
-              {/* Recent Analyses */}
-              <div className="overview-recent">
-                <div className="overview-section-header">
+              <section className="overview-section">
+                <div className="section-heading">
                   <div>
                     <h2>Recent Analyses</h2>
-                    <p>Your latest saved resume reports</p>
+                    <p>Your recently analysed resumes.</p>
                   </div>
 
-                  <button
-                    className="overview-view-all"
-                    onClick={handleHistory}
-                  >
-                    View all history →
+                  <button className="text-btn" onClick={handleHistory}>
+                    View All
                   </button>
                 </div>
 
                 {historyLoading ? (
                   <div className="overview-empty">
-                    Loading your recent analyses...
-                  </div>
-                ) : historyError ? (
-                  <div className="error-box" role="alert">
-                    {historyError}
+                    <p>Loading your analysis history...</p>
                   </div>
                 ) : recentAnalyses.length === 0 ? (
                   <div className="overview-empty">
-                    <div className="overview-empty-icon">
-                      📄
-                    </div>
-
+                    <div className="overview-empty-icon">📄</div>
                     <h3>No analyses yet</h3>
-
-                    <p>
-                      Upload your resume and add a job description
-                      to get your first AI-powered report.
-                    </p>
-
-                    <button
-                      className="btn-primary"
-                      onClick={handleNewAnalysis}
-                    >
-                      Analyse My Resume
+                    <p>Your completed resume analyses will appear here.</p>
+                    <button className="btn-primary" onClick={handleNewAnalysis}>
+                      Analyse Resume
                     </button>
                   </div>
                 ) : (
                   <div className="overview-recent-list">
                     {recentAnalyses.map((item, index) => (
-                      <div
-                        className="overview-recent-item"
-                        key={item.id || index}
-                      >
-                        <div className="recent-file-icon">
-                          PDF
-                        </div>
+                      <div className="overview-recent-item" key={item.id || index}>
+                        <div className="recent-file-icon">PDF</div>
 
                         <div className="recent-file-info">
                           <h4>
                             {item.file_name ||
                               item.filename ||
-                              `Resume Analysis #${item.id || index + 1}`}
+                              `Resume Analysis ${index + 1}`}
                           </h4>
-
                           <p>
                             {item.created_at
-                              ? new Date(
-                                  item.created_at
-                                ).toLocaleString()
-                              : "Date unavailable"}
+                              ? new Date(item.created_at).toLocaleString()
+                              : "Previously analysed"}
                           </p>
                         </div>
 
                         <div className="recent-score">
-                          <strong>
-                            {getMatchScore(item)}%
-                          </strong>
-                          <span>Resume Match Score</span>
+                          <strong>{getMatchScore(item)}%</strong>
+                          <span>Match Score</span>
                         </div>
 
                         <button
                           className="recent-view-btn"
-                          onClick={() =>
-                            handleOpenReport(item)
-                          }
+                          onClick={() => handleOpenReport(item)}
                         >
                           View Report
                         </button>
@@ -830,85 +725,74 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
                     ))}
                   </div>
                 )}
-              </div>
+              </section>
             </section>
-
           ) : historyView ? (
-            <section className="history-page fade-in">
-              <div className="overview-section-header">
+            <section className="fade-in">
+              <div className="page-heading">
                 <div>
                   <h1>Analysis History</h1>
-                  <p>All your previously analysed resumes.</p>
+                  <p>View your previously completed resume analyses.</p>
                 </div>
 
-                <button
-                  className="btn-primary"
-                  onClick={handleNewAnalysis}
-                >
+                <button className="btn-primary" onClick={handleNewAnalysis}>
                   + New Analysis
                 </button>
               </div>
 
-              {historyError && (
-                <div className="error-box" role="alert">
-                  ⚠️ {historyError}
-                </div>
-              )}
+              <section className="overview-section">
+                {historyError && (
+                  <div className="error-banner">{historyError}</div>
+                )}
 
-              {historyLoading ? (
-                <div className="overview-empty">
-                  <p>Loading your analysis history...</p>
-                </div>
-              ) : history.length === 0 ? (
-                <div className="overview-empty">
-                  <div className="overview-empty-icon">📄</div>
-                  <h3>No analysis history found</h3>
-                  <p>Your completed resume analyses will appear here.</p>
-                  <button
-                    className="btn-primary"
-                    onClick={handleNewAnalysis}
-                  >
-                    Analyse Resume
-                  </button>
-                </div>
-              ) : (
-                <div className="overview-recent-list">
-                  {history.map((item, index) => (
-                    <div
-                      className="overview-recent-item"
-                      key={item.id || index}
-                    >
-                      <div className="recent-file-icon">PDF</div>
+                {historyLoading ? (
+                  <div className="overview-empty">
+                    <p>Loading your analysis history...</p>
+                  </div>
+                ) : history.length === 0 ? (
+                  <div className="overview-empty">
+                    <div className="overview-empty-icon">📄</div>
+                    <h3>No analysis history found</h3>
+                    <p>Your completed resume analyses will appear here.</p>
+                    <button className="btn-primary" onClick={handleNewAnalysis}>
+                      Analyse Resume
+                    </button>
+                  </div>
+                ) : (
+                  <div className="overview-recent-list">
+                    {history.map((item, index) => (
+                      <div className="overview-recent-item" key={item.id || index}>
+                        <div className="recent-file-icon">PDF</div>
 
-                      <div className="recent-file-info">
-                        <h4>
-                          {item.file_name ||
-                            item.filename ||
-                            `Resume Analysis ${index + 1}`}
-                        </h4>
+                        <div className="recent-file-info">
+                          <h4>
+                            {item.file_name ||
+                              item.filename ||
+                              `Resume Analysis ${index + 1}`}
+                          </h4>
+                          <p>
+                            {item.created_at
+                              ? new Date(item.created_at).toLocaleString()
+                              : "Previously analysed"}
+                          </p>
+                        </div>
 
-                        <p>
-                          {item.created_at
-                            ? new Date(item.created_at).toLocaleString()
-                            : "Previously analysed"}
-                        </p>
+                        <div className="recent-score">
+                          <strong>{getMatchScore(item)}%</strong>
+                          <span>Match Score</span>
+                        </div>
+
+                        <button
+                          className="recent-view-btn"
+                          onClick={() => handleOpenReport(item)}
+                        >
+                          View Report
+                        </button>
                       </div>
-
-                      <div className="recent-score">
-                        <strong>{getMatchScore(item)}%</strong>
-                        <span>Match Score</span>
-                      </div>
-
-                      <button
-                        className="recent-view-btn"
-                        onClick={() => handleOpenReport(item)}
-                      >
-                        View Report
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+                    ))}
+                  </div>
+                )}
+              </section>
             </section>
           ) : result ? (
             <section className="fade-in">
@@ -930,13 +814,10 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
                         <span>Resume Match Score</span>
                         <strong>{result.matchScore || 0}%</strong>
                       </div>
-
                       <div className="score-bar-track">
                         <div
                           className="score-bar-fill"
-                          style={{
-                            width: `${result.matchScore || 0}%`
-                          }}
+                          style={{ width: `${result.matchScore || 0}%` }}
                         />
                       </div>
                     </div>
@@ -951,14 +832,12 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
                   description="Skills matching the job"
                   icon="✓"
                 />
-
                 <StatCard
                   title="Missing Skills"
                   value={(result.missingSkills || []).length}
                   description="Skills to improve"
                   icon="!"
                 />
-
                 <StatCard
                   title="Strengths"
                   value={(result.strengths || []).length}
@@ -969,17 +848,10 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
 
               <div className="grid-2">
                 <div className="card">
-                  <div className="sec-label">
-                    ✅ Matched Skills
-                  </div>
-
+                  <div className="sec-label">✅ Matched Skills</div>
                   {(result.matchedSkills || []).length ? (
                     result.matchedSkills.map((skill, index) => (
-                      <Pill
-                        key={index}
-                        text={skill}
-                        type="matched"
-                      />
+                      <Pill key={index} text={skill} type="matched" />
                     ))
                   ) : (
                     <p>No matched skills found.</p>
@@ -987,47 +859,45 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
                 </div>
 
                 <div className="card">
-                  <div className="sec-label">
-                    ❌ Missing Skills
-                  </div>
-
+                  <div className="sec-label">❌ Missing Skills</div>
                   {(result.missingSkills || []).length ? (
                     result.missingSkills.map((skill, index) => (
-                      <Pill
-                        key={index}
-                        text={skill}
-                        type="missing"
-                      />
+                      <Pill key={index} text={skill} type="missing" />
                     ))
                   ) : (
                     <p>No missing skills found.</p>
                   )}
                 </div>
+              </div>
 
+              <div className="grid-2">
                 <div className="card">
-                  <div className="sec-label">
-                    💪 Your Strengths
-                  </div>
-
-                  {(result.strengths || []).map((item, index) => (
-                    <div className="list-item" key={index}>
-                      <span>{item}</span>
-                    </div>
-                  ))}
+                  <div className="sec-label">💪 Strengths</div>
+                  {(result.strengths || []).length ? (
+                    result.strengths.map((strength, index) => (
+                      <Pill key={index} text={strength} type="matched" />
+                    ))
+                  ) : (
+                    <p>No strengths found.</p>
+                  )}
                 </div>
 
                 <div className="card">
-                  <div className="sec-label">
-                    🚀 Improvements
-                  </div>
-
-                  {(result.improvements || []).map((item, index) => (
-                    <div className="list-item" key={index}>
-                      <span>{item}</span>
-                    </div>
-                  ))}
+                  <div className="sec-label">⚠️ Improvements</div>
+                  {(result.improvements || result.suggestions || []).length ? (
+                    (result.improvements || result.suggestions || []).map(
+                      (item, index) => (
+                        <p className="suggestion-item" key={index}>
+                          {item}
+                        </p>
+                      )
+                    )
+                  ) : (
+                    <p>No improvement suggestions available.</p>
+                  )}
                 </div>
               </div>
+                  
 
               {result.ats && (
                 <>
@@ -1043,10 +913,7 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
                   <div className="card ats-hero-card">
                     <div className="ats-hero">
                       <div className="ats-ring-wrap">
-                        <AtsRing
-                          score={result.ats.atsScore || 0}
-                        />
-
+                        <AtsRing score={result.ats.atsScore || 0} />
                         <div className="ats-verdict-badge">
                           {result.ats.atsVerdict}
                         </div>
@@ -1056,94 +923,62 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
                         <div className="ats-breakdown-title">
                           Score Breakdown
                         </div>
-
-                        {Object.entries(
-                          result.ats.breakdown || {}
-                        ).map(([key, value]) => (
-                          <AtsBar
-                            key={key}
-                            label={key}
-                            score={value}
-                          />
-                        ))}
+                        {Object.entries(result.ats.breakdown || {}).map(
+                          ([key, value]) => (
+                            <AtsBar
+                              key={key}
+                              label={key}
+                              score={value}
+                            />
+                          )
+                        )}
                       </div>
                     </div>
                   </div>
 
                   <div className="grid-2">
                     <div className="card">
-                      <div className="sec-label">
-                        ✨ ATS Strengths
-                      </div>
-
-                      {(result.ats.atsStrengths || []).map(
-                        (item, index) => (
-                          <div className="list-item" key={index}>
-                            <span>{item}</span>
-                          </div>
-                        )
-                      )}
+                      <div className="sec-label">✨ ATS Strengths</div>
+                      {(result.ats.atsStrengths || []).map((item, index) => (
+                        <div className="list-item" key={index}>
+                          <span>{item}</span>
+                        </div>
+                      ))}
                     </div>
 
                     <div className="card">
-                      <div className="sec-label">
-                        ⚠️ ATS Weaknesses
-                      </div>
-
-                      {(result.ats.atsWeaknesses || []).map(
-                        (item, index) => (
-                          <div className="list-item" key={index}>
-                            <span>{item}</span>
-                          </div>
-                        )
-                      )}
+                      <div className="sec-label">⚠️ ATS Weaknesses</div>
+                      {(result.ats.atsWeaknesses || []).map((item, index) => (
+                        <div className="list-item" key={index}>
+                          <span>{item}</span>
+                        </div>
+                      ))}
                     </div>
 
                     <div className="card">
-                      <div className="sec-label">
-                        📌 Missing Sections
-                      </div>
-
-                      {(result.ats.missingSections || []).map(
-                        (item, index) => (
-                          <Pill
-                            key={index}
-                            text={item}
-                            type="missing"
-                          />
-                        )
-                      )}
+                      <div className="sec-label">📌 Missing Sections</div>
+                      {(result.ats.missingSections || []).map((item, index) => (
+                        <Pill key={index} text={item} type="missing" />
+                      ))}
                     </div>
 
                     <div className="card">
-                      <div className="sec-label">
-                        💡 ATS Improvement Tips
-                      </div>
-
-                      {(result.ats.atsSuggestions || []).map(
-                        (item, index) => (
-                          <div className="list-item" key={index}>
-                            <span>{item}</span>
-                          </div>
-                        )
-                      )}
+                      <div className="sec-label">💡 ATS Improvement Tips</div>
+                      {(result.ats.atsSuggestions || []).map((item, index) => (
+                        <div className="list-item" key={index}>
+                          <span>{item}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </>
               )}
 
               <div className="action-row">
-                <button
-                  className="btn-primary"
-                  onClick={downloadReport}
-                >
+                <button className="btn-primary" onClick={downloadReport}>
                   📥 Download Report
                 </button>
-
-                <button
-                  className="btn-secondary"
-                  onClick={handleNewAnalysis}
-                >
+                <button className="btn-secondary" onClick={handleNewAnalysis}>
                   + New Analysis
                 </button>
               </div>
@@ -1152,9 +987,7 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
             <section className="fade-in">
               <div className="overview-welcome">
                 <div>
-                  <span className="overview-eyebrow">
-                    RESUME ANALYSER
-                  </span>
+                  <span className="overview-eyebrow">RESUME ANALYSER</span>
                   <h1>Analyse Your Resume</h1>
                   <p>
                     Upload your resume and add the job description to
@@ -1188,26 +1021,19 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
                     ref={fileInputRef}
                     type="file"
                     accept=".pdf"
-                    onChange={(e) =>
-                      handleFileChange(e.target.files[0])
-                    }
+                    onChange={(e) => handleFileChange(e.target.files[0])}
                     style={{ display: "none" }}
                   />
 
                   {resumeFile ? (
                     <div className="file-info">
                       <span>📄</span>
-
                       <div className="file-details">
-                        <div className="file-name">
-                          {resumeFile.name}
-                        </div>
-
+                        <div className="file-name">{resumeFile.name}</div>
                         <div className="file-size">
                           {(resumeFile.size / 1024).toFixed(1)} KB
                         </div>
                       </div>
-
                       <button
                         className="remove-file"
                         onClick={(e) => {
@@ -1221,28 +1047,21 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
                   ) : (
                     <>
                       <div className="upload-icon-wrap">📤</div>
-
                       <div className="upload-text">
                         Drop your PDF here or click to browse
                       </div>
-
-                      <div className="upload-hint">
-                        PDF only • Max 5MB
-                      </div>
+                      <div className="upload-hint">PDF only • Max 5MB</div>
                     </>
                   )}
                 </div>
 
-                <div className="divider">
-                  OR PASTE RESUME TEXT
-                </div>
+                <div className="divider">OR PASTE RESUME TEXT</div>
 
                 <textarea
                   placeholder="Paste your resume text here..."
                   value={resumeText}
                   onChange={(e) => {
                     setResumeText(e.target.value);
-
                     if (e.target.value.trim()) {
                       setResumeFile(null);
                     }
@@ -1255,10 +1074,7 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
                 <div className="card-header">
                   <div className="card-icon cyan">💼</div>
                   <div>
-                    <div className="card-title">
-                      Job Description
-                    </div>
-
+                    <div className="card-title">Job Description</div>
                     <div className="card-subtitle">
                       Paste the job description you are applying for
                     </div>
@@ -1284,14 +1100,12 @@ ${(ats.atsSuggestions || []).map((s) => "• " + s).join("\n")}
                 onClick={handleAnalyse}
                 disabled={loading}
               >
-                {loading
-                  ? "Analysing..."
-                  : "🔍 Analyse My Resume"}
+                {loading ? "Analysing..." : "🔍 Analyse My Resume"}
               </button>
             </section>
           )}
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }
