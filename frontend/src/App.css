@@ -971,3 +971,139 @@ textarea:disabled { opacity: 0.45; cursor: not-allowed; }
   .ats-breakdown { min-width: 100%; }
   .ats-section-divider { margin: 24px 0 12px; }
 }
+
+/* ===== RESUME AI DASHBOARD LIGHT THEME FIX ===== */
+
+body {
+  background: #f8f9fc !important;
+  color: #202033 !important;
+}
+
+.dashboard-app {
+  background: #f8f9fc !important;
+  color: #202033 !important;
+}
+
+.dashboard-app .dashboard-main {
+  background: #f8f9fc !important;
+}
+
+.dashboard-app .container {
+  max-width: none !important;
+  width: 100% !important;
+  padding: 35px 28px 70px !important;
+  margin: 0 !important;
+  background: #f8f9fc !important;
+  color: #202033 !important;
+}
+
+/* Overview heading */
+.dashboard-app .overview-welcome h1 {
+  color: #24213a !important;
+}
+
+.dashboard-app .overview-welcome p {
+  color: #77748a !important;
+}
+
+/* Overview stat cards */
+.dashboard-app .overview-stats {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 20px !important;
+}
+
+.dashboard-app .overview-stat-card {
+  background: #ffffff !important;
+  border: 1px solid #eeeaf7 !important;
+  border-radius: 16px !important;
+  padding: 24px !important;
+  box-shadow: 0 5px 24px rgba(35, 22, 75, 0.045) !important;
+  min-width: 0;
+}
+
+.dashboard-app .overview-stat-label {
+  color: #858195 !important;
+  font-size: 13px !important;
+}
+
+.dashboard-app .overview-stat-value {
+  color: #7150ce !important;
+  font-size: 28px !important;
+  font-weight: 800 !important;
+  margin: 10px 0 !important;
+}
+
+.dashboard-app .overview-stat-note {
+  color: #858195 !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+}
+
+/* Recent analyses */
+.dashboard-app .overview-recent {
+  background: #ffffff !important;
+  border: 1px solid #eeeaf7 !important;
+  border-radius: 16px !important;
+  padding: 24px !important;
+}
+
+.dashboard-app .overview-section-header h1,
+.dashboard-app .overview-section-header h2 {
+  color: #29263d !important;
+}
+
+.dashboard-app .overview-section-header p {
+  color: #858195 !important;
+}
+
+.dashboard-app .overview-recent-item {
+  border-color: #f0edf6 !important;
+}
+
+.dashboard-app .recent-file-info h4 {
+  color: #302c43 !important;
+}
+
+.dashboard-app .recent-file-info p {
+  color: #9290a0 !important;
+}
+
+/* Prevent old dark theme from affecting light dashboard */
+.dashboard-app:not(.dashboard-dark) .card,
+.dashboard-app:not(.dashboard-dark) .stat-card,
+.dashboard-app:not(.dashboard-dark) .steps {
+  background: #ffffff !important;
+  color: #202033 !important;
+}
+
+.dashboard-app:not(.dashboard-dark) .card-title,
+.dashboard-app:not(.dashboard-dark) .stat-value {
+  color: #28223e;
+}
+
+.dashboard-app:not(.dashboard-dark) .card-subtitle,
+.dashboard-app:not(.dashboard-dark) .stat-label {
+  color: #858195;
+}
+
+.dashboard-app:not(.dashboard-dark) textarea,
+.dashboard-app:not(.dashboard-dark) input {
+  background: #ffffff !important;
+  color: #28223e !important;
+}
+
+.dashboard-app:not(.dashboard-dark) .dashboard-sidebar,
+.dashboard-app:not(.dashboard-dark) .dashboard-topbar {
+  background: #ffffff !important;
+}
+
+@media (max-width: 700px) {
+  .dashboard-app .overview-stats {
+    grid-template-columns: 1fr !important;
+  }
+
+  .dashboard-app .container {
+    padding: 22px 15px 45px !important;
+  }
+}
